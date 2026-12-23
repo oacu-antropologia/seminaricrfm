@@ -5,6 +5,6 @@ const meetings = [];
 // Example record: {title:'…',guest:'…',audio:'https://…',page:'https://…',session:'arun-kundnani'}
 const episodes = [];
 
-// EDGE player goes live at midnight in Barcelona. Use the original Acast embed URL.
-const edgeStart = "2026-12-28T00:00:00+01:00";
-const acastSrc = "https://embed.acast.com/6b21bda19135df291aba9183/6b29c691844ab430ce28ef96?episode-order=desc";
+// EDGE is now published. The show-level embed follows the latest episode automatically.
+const edgePublished = true;
+const acastSrc = "https://embed.acast.com/6b21bda19135df291aba9183?episode-order=desc";

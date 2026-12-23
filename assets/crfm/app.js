@@ -19,7 +19,33 @@ const topics=[
 const session=id=>sessions.find(s=>s.id===id), date=s=>s.date.split('-').reverse().join('.'), to=s=>base+s.id+'-'+code+'/index.html', play='<i class="play" aria-hidden="true"></i>';
 const pic=(s,cls='')=>`<img class="${cls}" loading="lazy" src="${base+s.preview}" alt="${nav.cartells} · ${s.person}">`;
 const cover=session('shahram-khosravi'), kund=session('arun-kundnani'),recorded=sessions.filter(s=>s.video);
-let filter={year:'',topic:'',grid:false}, current, focusItem;
+let filter={year:'',topic:'',grid:false,query:'',videoOnly:false,savedOnly:false}, current, focusItem;
+
+const savedKey='crfm-saved-sessions-v1';
+let saved=new Set();
+try{const stored=JSON.parse(localStorage.getItem(savedKey)||'[]');if(Array.isArray(stored))saved=new Set(stored.filter(id=>session(id)))}catch{}
+const saveLabel=active=>active?tr('Desat','Guardado','Saved'):tr('Desa','Guardar','Save');
+const saveButton=s=>`<button class="save-toggle" data-save="${s.id}" aria-pressed="${saved.has(s.id)}" aria-label="${saveLabel(saved.has(s.id))} · ${s.person}"><span aria-hidden="true">${saved.has(s.id)?'✓':'+'}</span> ${saveLabel(saved.has(s.id))}</button>`;
+const savedLabel=()=>`${tr('La meva llista','Mi lista','My list')} (${saved.size})`;
+let activeTheme='temps';
+function explorerPanel(t){
+ const related=topics.filter(x=>x!==t&&x.items.some(s=>t.items.includes(s)));
+ return `<div class="explorer-intro"><h3>${t.name}</h3><p>${t.intro}</p><a class="text-link" href="#itineraris/${t.id}">${tr('Explora l’itinerari','Explora el itinerario','Explore the pathway')} →</a></div><div class="explorer-sessions">${t.items.map(s=>`<article><a href="${to(s)}">${pic(s)}<div><h4>${s.person}</h4><p>${s[code].title}</p></div></a>${s.video?`<a class="explorer-video" href="${s.video}">${play} UBtv</a>`:''}</article>`).join('')}</div>${related.length?`<div class="explorer-related"><span>${tr('Connecta amb','Conecta con','Connects with')}</span>${related.map(x=>`<button data-theme="${x.id}">${x.name} ↗</button>`).join('')}</div>`:''}`;
+}
+function explorer(){const t=topics.find(x=>x.id===activeTheme)||topics[0];return `<section class="explorer"><div class="sub"><h2>${nav.itineraris}</h2><a href="#itineraris">${tr('Tots els itineraris','Todos los itinerarios','All pathways')} (${topics.length})</a></div><div class="explorer-layout"><div class="explorer-tabs" role="group" aria-label="${nav.itineraris}">${topics.map(x=>`<button data-theme="${x.id}" aria-pressed="${t===x}" aria-controls="explorer-panel">${x.name}<span aria-hidden="true">↗</span></button>`).join('')}</div><div id="explorer-panel" class="explorer-panel" aria-live="polite">${explorerPanel(t)}</div></div></section>`}
+function relatedSessions(s){const related=[...new Set(topics.filter(t=>t.items.includes(s)).flatMap(t=>t.items))].filter(x=>x!==s);return related.length?`<section class="connections"><div class="sub"><h2>${tr('Continua explorant','Sigue explorando','Keep exploring')}</h2><a href="#itineraris">${nav.itineraris}</a></div><div class="connection-grid">${related.slice(0,4).map(x=>`<article><a href="${to(x)}">${pic(x)}<div><h3>${x.person}</h3><p>${x[code].title}</p></div></a>${saveButton(x)}</article>`).join('')}</div></section>`:''}
+const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const escAttr=v=>String(v).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function updateResults(){
+ if(!$('#results'))return;
+ $$('[data-year]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.year===filter.year)));
+ $$('[data-grid]').forEach(x=>x.setAttribute('aria-pressed',String(!!Number(x.dataset.grid)===filter.grid)));
+ $$('[data-only]').forEach(x=>x.setAttribute('aria-pressed',String(filter[x.dataset.only])));
+ if($('[data-only="savedOnly"]'))$('[data-only="savedOnly"]').textContent=savedLabel();
+ $('#results').innerHTML=results();
+}
+function archiveControls(){return `<div class="archive-controls"><label for="archive-search">${tr('Cerca a l’arxiu','Busca en el archivo','Search the archive')}</label><div class="archive-query"><input id="archive-search" type="search" value="${escAttr(filter.query)}" placeholder="${tr('Nom, títol o institució…','Nombre, título o institución…','Name, title or institution…')}"><button data-clear-query aria-label="${tr('Esborra la cerca','Borrar búsqueda','Clear search')}">×</button></div><div class="archive-toggles"><button data-only="videoOnly" aria-pressed="${filter.videoOnly}">${play}${tr('Amb gravació','Con grabación','With recording')}</button><button data-only="savedOnly" aria-pressed="${filter.savedOnly}">${savedLabel()}</button><button data-reset>${tr('Restableix','Restablecer','Reset')}</button></div></div>`}
+
 const links=(s)=>topics.filter(t=>t.items.includes(s)).map(t=>`<a href="#itineraris/${t.id}">${t.name}</a>`).join('');
 const go=(s)=>`<a class="listen" href="${s.video}">${play}${watch} <span>UBtv</span></a>`;
 const menu=()=>`<a class="skip" href="#main">${tr('Ves al contingut','Ir al contenido','Skip to content')}</a><a class="brand" href="#inici">${site}</a><nav id="menu">${Object.entries(nav).map(([id,name])=>`<a ${current===id?'aria-current="page"':''} href="#${id}">${name}</a>`).join('')}</nav><div class="langs">${langs.map(l=>`<a lang="${l}" hreflang="${l}" ${code===l?'aria-current="true"':''} href="${path?base+path.slice(0,-2)+l+'/index.html':'?lang='+l+(location.hash==='#sintesi'&&(code!=='ca'||l!=='ca')?'#inici':location.hash).replace(/[^#a-z0-9/-]/g,'')}">${l.toUpperCase()}</a>`).join('')}</div><button id="toggle" aria-controls="menu" aria-expanded="false" aria-label="${tr('Menú','Menú','Menu')}"><i></i><i></i></button>`;
@@ -64,12 +90,14 @@ function semesterNotice(){
 }
 function semester(gallery=false){
  const fmt=new Intl.DateTimeFormat(code,{month:'long',day:'numeric',timeZone:'UTC'});
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(new Date());
+ const next=springTalks.find(x=>x[0]>=today)?.[0];
  return `<section class="semester ${gallery?'collection':''}">
  <div class="schedule"><h2>${semesterName}</h2>
  <p lang="ca">Facultat de Geografia i Història · Universitat de Barcelona</p>
  ${gallery?`<a class="text-link" href="#programa">${tr('Consulta el programa','Ver el programa','View programme')}</a>`:
- `<ol>${springTalks.map(([iso,person,uni,talk])=>`<li><time datetime="${iso}">${fmt.format(new Date(iso))}</time>
- <div><h3>${person}</h3><span lang="en">${uni}</span><p lang="${talk?'en':code}">${talk||tr('Títol per confirmar','Título por confirmar','Title to be confirmed')}</p></div></li>`).join('')}</ol>`}
+ `<ol>${springTalks.map(([iso,person,uni,talk])=>`<li ${iso===next?'class="next-session"':''}><time datetime="${iso}">${fmt.format(new Date(iso))}${iso===next?`<small>${tr('Propera sessió','Próxima sesión','Next session')}</small>`:''}</time>
+ <div><h3>${person}</h3><span lang="en">${uni}</span><p lang="${talk?'en':code}">${talk||tr('Títol per confirmar','Título por confirmar','Title to be confirmed')}</p><a class="calendar-download" href="assets/calendar/crfm-${iso}.ics" download>${tr('Afegeix la data al calendari','Añade la fecha al calendario','Add date to calendar')} ↗</a></div></li>`).join('')}</ol>`}
  </div>
  <figure><a href="${semesterPdf}" target="_blank" rel="noopener"><img src="assets/posters/crfm-2027-1.png" width="1132" height="1600" alt="${tr('Obre el cartell','Abrir el cartel','Open poster')} · ${semesterName} (PDF)"></a>
  <figcaption><a class="text-link" href="${semesterPdf}" download hreflang="ca">${downloadPoster} (PDF)</a></figcaption></figure>
@@ -109,42 +137,33 @@ const home=()=>`${upcoming()}${semesterNotice()}<section class="hero"><div class
 <h1>${tr('Qui pot moure’s?|Qui pot quedar-se?|En quines condicions?','¿Quién puede moverse?|¿Quién puede quedarse?|¿En qué condiciones?','Who can move?|Who can stay?|Under what conditions?').split('|').map(t=>'<span>'+t+'</span>').join('')}</h1>
 <div class="line"></div><div class="prompt"><p>${tr('Què fa una frontera amb el nostre temps?','¿Qué hace una frontera con nuestro tiempo?','What does a border do to our time?')}</p>${go(cover)}</div></div>
 <figure><a href="${to(cover)}"><img fetchpriority="high" src="assets/crfm/sala.webp" alt="${tr('Sala d’espera. Il·lustració generada amb IA.','Sala de espera. Ilustración generada con IA.','Waiting room. AI-generated illustration.')}"><figcaption>Shahram Khosravi <span>/</span> <em>The Weight of the Border</em><time>08.04.2026</time></figcaption></a></figure></section>
-<section class="tease"><a href="#itineraris">${nav.itineraris}<i></i></a>${topics.slice(0,2).map(t=>`<a href="#itineraris/${t.id}">${t.name}</a>`).join('')}<a href="#itineraris">${tr('Tots','Todos','All')} (7)</a></section>
+${explorer()}<div class="archive-shortcuts"><a href="#programa/arxiu">${archiveName} →</a><a href="#programa/llista" data-list-link>${savedLabel()} →</a></div>
 ${essayFeature()}<section class="block"><div class="sub"><h2>${nav.gravacions}</h2><a href="#gravacions">${tr('Totes','Todas','All')} (8)</a></div><div class="films">${recorded.slice(0,3).map(film).join('')}</div></section>
 ${edgeBand()}<section class="block"><div class="sub"><h2>${nav.cartells}</h2><a href="#cartells">${tr('Veure la col·lecció','Ver la colección','View collection')}</a></div><div class="wall homewall">${['ignacio-mendiola','mahdis-azarmandi','miriam-ticktin','cristiana-bastos'].map(id=>poster(session(id))).join('')}</div></section>`;
-function film(s){return `<article><a class="still" href="${s.video}" aria-label="${watch} · ${s.person}"><img src="${s.still}" loading="lazy" alt=""><span>${play}</span></a><p class="meta">${date(s)} · UBtv · EN</p><h3><a href="${to(s)}">${s.person}</a></h3><a href="${to(s)}">${s[code].title}</a></article>`}
-function edgeBand(){return `<a class="band" href="#podcast"><img src="${base}assets/crfm/edge.webp" loading="lazy" alt="EDGE"><div><div class="kicker">EDGE / ${tr('Pòdcast','Pódcast','Podcast')}</div><h2 lang="en">Critical ideas for an unequal world</h2><p>${episodes[0]?.title||tr('Com pot costar cinc lliures un vestit?','¿Cómo puede costar cinco libras un vestido?','How can a dress cost five pounds?')}</p><strong>${episodes[0]?.guest||'Arun Kundnani'} · ${(episodes.length||edgeAvailable())?tr('Escolta','Escucha','Listen'):tr('En preparació','En preparación','In preparation')}</strong></div></a>`}
-function row(s){return `<article class="row"><a href="${to(s)}">${pic(s)}<time>${date(s)}</time><div><h3>${s.person}</h3><p>${s[code].title}</p></div></a>${s.video?`<a class="vid" href="${s.video}" aria-label="${watch} · ${s.person}">${play} UBtv</a>`:''}</article>`}
-function poster(s){return `<article><button data-poster="${s.id}">${pic(s)}</button><a href="${to(s)}">${s.person} <span>${s.date.slice(0,4)}</span></a></article>`}
+function film(s){return `<article><a class="still" href="${s.video}" aria-label="${watch} · ${s.person}"><img src="${s.still}" loading="lazy" alt=""><span>${play}</span></a><p class="meta">${date(s)} · UBtv · EN</p><h3><a href="${to(s)}">${s.person}</a></h3><a href="${to(s)}">${s[code].title}</a>${saveButton(s)}</article>`}
+function edgeBand(){return `<a class="band" href="#podcast"><img src="${base}assets/crfm/edge.webp" loading="lazy" alt="EDGE — Critical ideas for an unequal world" width="1254" height="1254"><div><div class="kicker">EDGE / ${tr('Pòdcast','Pódcast','Podcast')}${edgeAvailable()?' · '+tr('Episodi 1 disponible','Episodio 1 disponible','Episode 1 available'):''}</div><h2 lang="en">Critical ideas for an unequal world</h2><p>${episodes[0]?.title||tr('Com pot costar cinc lliures un vestit?','¿Cómo puede costar cinco libras un vestido?','How can a dress cost five pounds?')}</p><strong>${episodes[0]?.guest||'Arun Kundnani'} · ${(episodes.length||edgeAvailable())?tr('Escolta ara','Escucha ahora','Listen now'):tr('En preparació','En preparación','In preparation')}</strong></div></a>`}
+function row(s){return `<article class="row"><a href="${to(s)}">${pic(s)}<time>${date(s)}</time><div><h3>${s.person}</h3><p>${s[code].title}</p></div></a><div class="row-actions">${s.video?`<a class="vid" href="${s.video}" aria-label="${watch} · ${s.person}">${play} UBtv</a>`:''}${saveButton(s)}</div></article>`}
+function poster(s,includeSave=true){return `<article><button data-poster="${s.id}">${pic(s)}</button><a href="${to(s)}">${s.person} <span>${s.date.slice(0,4)}</span></a>${includeSave!==false?saveButton(s):''}</article>`}
 const title=t=>`<h1 class="page">${t}</h1>`;
-const results=()=>{const list=sessions.filter(s=>s.date.startsWith(filter.year)&&(!filter.topic||topics.find(t=>t.id===filter.topic)?.items.includes(s)));return `<div class="count" role="status">${list.length} ${tr('sessions','sesiones','sessions')}</div><div class="${filter.grid?'wall':'rows'}">${list.map(filter.grid?poster:row).join('')||`<button data-reset>${tr('Esborra els filtres','Borrar filtros','Clear filters')}</button>`}</div>`};
-function programme(){return `${title(nav.programa)}${upcoming()}${semester()}<h2 class="archive-title">${archiveName} · 2024–2026</h2><div class="filters">${['','2026','2025','2024'].map(y=>`<button data-year="${y}" aria-pressed="${filter.year===y}">${y||tr('Tot','Todo','All')}</button>`).join('')}<select id="topic" aria-label="${nav.itineraris}"><option value="">${nav.itineraris}</option>${topics.map(t=>`<option value="${t.id}" ${filter.topic===t.id?'selected':''}>${t.name}</option>`).join('')}</select><div>${[tr('Llista','Lista','List'),tr('Galeria','Galería','Gallery')].map((n,i)=>`<button data-grid="${i}" aria-pressed="${!!i===filter.grid}">${n}</button>`).join('')}</div></div><div id="results">${results()}</div><div class="related"><a href="assets/posters/semester-current.jpg">${nav.programa} · 2026 / II</a><a href="#arxiu">${archive}</a></div>`}
+const results=()=>{const words=normalize(filter.query).trim().split(/\s+/).filter(Boolean);const list=sessions.filter(s=>s.date.startsWith(filter.year)&&(!filter.topic||topics.find(t=>t.id===filter.topic)?.items.includes(s))&&(!filter.videoOnly||s.video)&&(!filter.savedOnly||saved.has(s.id))&&words.every(w=>normalize([s.person,s[code].title,s[code].aff,s.date,...langs.map(l=>s[l].title)].join(' ')).includes(w)));return `<p class="count" role="status">${list.length} ${tr('de','de','of')} ${sessions.length} ${tr('sessions','sesiones','sessions')}</p><div class="${filter.grid?'wall':'rows'}">${list.map(filter.grid?poster:row).join('')||`<div class="empty-results"><p>${tr('No hi ha sessions amb aquests filtres.','No hay sesiones con estos filtros.','No sessions match these filters.')}</p><button data-reset>${tr('Esborra els filtres','Borrar filtros','Clear filters')}</button></div>`}</div>`};
+function programme(sub){if(sub==='llista'){filter.savedOnly=true;filter.query=filter.year=filter.topic='';filter.videoOnly=false}else if(sub==='arxiu'){filter.savedOnly=false;filter.query=filter.year=filter.topic='';filter.videoOnly=false}return `${title(nav.programa)}${upcoming()}${semester()}<h2 class="archive-title">${archiveName} · 2024–2026</h2>${archiveControls()}<div class="filters">${['','2026','2025','2024'].map(y=>`<button data-year="${y}" aria-pressed="${filter.year===y}">${y||tr('Tot','Todo','All')}</button>`).join('')}<select id="topic" aria-label="${nav.itineraris}"><option value="">${nav.itineraris}</option>${topics.map(t=>`<option value="${t.id}" ${filter.topic===t.id?'selected':''}>${t.name}</option>`).join('')}</select><div>${[tr('Llista','Lista','List'),tr('Galeria','Galería','Gallery')].map((n,i)=>`<button data-grid="${i}" aria-pressed="${!!i===filter.grid}">${n}</button>`).join('')}</div></div><div id="results">${results()}</div><div class="related"><a href="assets/posters/semester-current.jpg">${nav.programa} · 2026 / II</a><a href="#arxiu">${archive}</a></div>`}
 function routes(id){let t=topics.find(a=>a.id===id);return t?`<a class="back" href="#itineraris">${nav.itineraris}</a>${title(t.name)}<p class="intro">${t.intro}</p><div class="rows">${t.items.map(row).join('')}</div>${t.items.includes(kund)?edgeBand():''}`:`${title(nav.itineraris)}<div class="topics">${topics.map(t=>`<a href="#itineraris/${t.id}"><h2>${t.name}</h2><p>${t.intro}</p><div>${t.items.map(s=>pic(s)).join('')}</div></a>`).join('')}</div>`}
-function detail(s){return `<div class="detail"><div><a class="back" href="#programa">${nav.programa}</a><p class="meta">${date(s)} · ${s[code].place}</p><h1>${s[code].title}</h1><h2>${s.person}</h2><p>${s[code].aff}</p>${s.video?go(s):''}<div class="related">${links(s)}</div></div><aside>${poster(s)}</aside><div class="prose">${s[code].body.replaceAll('src="assets/','src="../assets/')}</div></div>${s===kund?edgeBand():''}`}
-function edgeAvailable(now=Date.now()){
- return acastSrc.startsWith('https://embed.acast.com/') && now>=Date.parse(edgeStart);
+function detail(s){return `<div class="detail"><div><a class="back" href="#programa">${nav.programa}</a><p class="meta">${date(s)} · ${s[code].place}</p><h1>${s[code].title}</h1><h2>${s.person}</h2><p>${s[code].aff}</p>${s.video?go(s):''}<div class="session-save">${saveButton(s)}</div><div class="related">${links(s)}</div></div><aside>${poster(s,false)}</aside><div class="prose">${s[code].body.replaceAll('src="assets/','src="../assets/')}</div></div>${relatedSessions(s)}${s===kund?edgeBand():''}`}
+function edgeAvailable(){
+ return edgePublished && acastSrc.startsWith('https://embed.acast.com/');
 }
 function firstEpisode(){
  if(!edgeAvailable()) return ed.episode;
- const player=`<iframe title="EDGE · Acast" src="${acastSrc.replaceAll('&','&amp;').replaceAll('"','&quot;')}" width="100%" height="190" style="border:0;display:block;margin:1.5rem 0" allow="autoplay; encrypted-media" loading="lazy"></iframe>`;
- return ed.episode.replace(/<h2>[^<]+<\/h2>/,`<h2>${tr('Escolta EDGE','Escucha EDGE','Listen to EDGE')}</h2>${player}`)
- .replace(/<p class="(label|note)">[^<]*<\/p>/g,'');
-}
-function scheduleEdge(){
- if(!acastSrc||edgeAvailable())return;
- const delay=Date.parse(edgeStart)-Date.now();
- if(delay>0&&delay<2147483647)setTimeout(()=>{
-   if(['inici','podcast'].includes(current)) {
-     const y=window.scrollY;
-     render();
-     window.scrollTo(0,y);
-   }
- },delay+100);
+ const source=escAttr(acastSrc);
+ const player=`<div class="edge-player"><iframe title="EDGE · Acast" src="${source}" width="100%" height="190" allow="autoplay; encrypted-media" style="border:0;display:block" loading="lazy"></iframe><a class="acast-open" href="${source}" target="_blank" rel="noopener">${tr('Obre el reproductor a Acast','Abre el reproductor en Acast','Open the player on Acast')}</a></div>`;
+ return ed.episode.replace(/<h2>[^<]+<\/h2>/,`<h2>${tr('Escolta EDGE','Escucha EDGE','Listen to EDGE')}</h2><p class="label">${tr('Últim episodi · Acast','Último episodio · Acast','Latest episode · Acast')}</p>${player}`)
+ .replace(/<p class="label">(?:En muntatge|En montaje|In production)<\/p>/,`<p class="label">${tr('Notes de l’episodi','Notas del episodio','Episode notes')}</p>`)
+ .replace(/<p class="note">[^<]*<\/p>/g,'');
 }
 
-function podcast(){return `<div class="pod"><img src="assets/crfm/edge.webp" alt="EDGE"><div><div class="kicker">${tr('Pòdcast','Pódcast','Podcast')}</div><h1>EDGE</h1><h2 lang="en">Critical ideas for an unequal world</h2>${ed.pod}</div></div><div class="listenpage">${episodes.length?episodes.map(e=>`<section><h2>${e.title}</h2><p>${e.guest}</p><audio controls preload="metadata" src="${e.audio}"></audio><a href="${e.page}">${tr('Escolta','Escucha','Listen')}</a>${session(e.session)?`<a class="back" href="${to(session(e.session))}">${details}</a>`:''}</section>`).join(''):firstEpisode()}${!episodes.length?`<a class="back" href="${to(kund)}">${details} · Arun Kundnani</a>`:''}${ed.more}</div>`}
+function podcast(){return `<div class="pod"><img src="assets/crfm/edge.webp" alt="EDGE — Critical ideas for an unequal world" width="1254" height="1254"><div><div class="kicker">${tr('Pòdcast','Pódcast','Podcast')}</div><h1>EDGE</h1><h2 lang="en">Critical ideas for an unequal world</h2>${ed.pod}</div></div><div class="listenpage">${episodes.length?episodes.map(e=>`<section><h2>${e.title}</h2><p>${e.guest}</p><audio controls preload="metadata" src="${e.audio}"></audio><a href="${e.page}">${tr('Escolta','Escucha','Listen')}</a>${session(e.session)?`<a class="back" href="${to(session(e.session))}">${details}</a>`:''}</section>`).join(''):firstEpisode()}${!episodes.length?`<a class="back" href="${to(kund)}">${details} · Arun Kundnani</a>`:''}${ed.more}</div>`}
 
-function footer(){return `<div class="footnav">${code==='ca'?'<a href="#sintesi">Síntesi</a>':''}<a href="#seminari">${nav.seminari}</a><a href="#equip">${team}</a><a href="#arxiu">${archive}</a><a href="#cartells">${nav.cartells}</a></div>
+function footer(){return `<div class="footnav"><a href="#programa/llista" data-list-link>${savedLabel()}</a>${code==='ca'?'<a href="#sintesi">Síntesi</a>':''}<a href="#seminari">${nav.seminari}</a><a href="#equip">${team}</a><a href="#arxiu">${archive}</a><a href="#cartells">${nav.cartells}</a></div>
 <div class="marks"><a href="https://web.ub.edu/"><img src="assets/logos/ub.png" alt="Universitat de Barcelona"></a><a href="https://observatoriconflicteurba.org/"><img src="assets/logos/oacu.webp" alt="OACU"></a><a href="https://www.ub.edu/ger/"><img src="assets/logos/ger.svg" alt="GER"></a><img src="assets/logos/opei.jpg" alt="Observatori del Patrimoni Etnològic i Immaterial"><img src="assets/logos/cultura.png" alt="Generalitat de Catalunya · Departament de Cultura"></div><div class="funding"><p lang="es">Ayuda RYC2022-036970-I, «Urban B/ordering in the EU», financiada por MICIU/AEI/10.13039/501100011033 y por el FSE+.</p><img src="assets/logos/ryc.svg" alt="Ministerio de Ciencia, Innovación y Universidades · Cofinanciado por la Unión Europea · Agencia Estatal de Investigación"></div>${current==='inici'?'<small>'+tr('Imatge de portada generada amb IA, inspirada en el cartell de Shahram Khosravi.','Imagen de portada generada con IA, inspirada en el cartel de Shahram Khosravi.','AI-generated cover illustration inspired by the poster for Shahram Khosravi’s talk.')+'</small>':''}`.replaceAll('src="assets/logos/','src="'+base+'assets/logos/')}
 function showPoster(id){
  const d=$('dialog'),s=session(id),i=sessions.indexOf(s);
@@ -167,7 +186,9 @@ function render(change=false){
  $('header').innerHTML=menu();$('main').innerHTML=s?detail(s):path?otherPost():views[current](sub);$('footer').innerHTML=footer();
  if(path)$$('a[href^="#"]:not(.skip)').forEach(a=>a.href='../index.html?lang='+code+a.hash);
  $('dialog').close();window.scrollTo(0,0);if(change)$('main').focus({preventScroll:true});
- if($('#topic'))$('#topic').onchange=e=>{filter.topic=e.target.value;$('#results').innerHTML=results()};
+ if(!path&&current==='programa'&&['arxiu','llista'].includes(sub)){$('.archive-title')?.scrollIntoView();}
+ if($('#topic'))$('#topic').onchange=e=>{filter.topic=e.target.value;updateResults()};
+ if($('#archive-search'))$('#archive-search').oninput=e=>{filter.query=e.target.value;updateResults()};
 }
 $('dialog').onclose=()=>focusItem?.focus({preventScroll:true});
 document.addEventListener('keydown',e=>{
@@ -180,16 +201,33 @@ document.addEventListener('click',e=>{
  if(target.id==='toggle'){target.setAttribute('aria-expanded',String($('#menu').classList.toggle('open')));return}
  if(target.matches('dialog,[data-close]'))$('dialog').close();
  if(target.hasAttribute('data-poster')){showPoster(target.dataset.poster);return}
- if(target.matches('[data-year],[data-grid],[data-reset]')){
- if(target.hasAttribute('data-year'))filter.year=target.dataset.year;
- if(target.hasAttribute('data-grid'))filter.grid=!!Number(target.dataset.grid);
- if(target.hasAttribute('data-reset')){filter.year=filter.topic='';$('#topic').value=''}
- $$('[data-year]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.year===filter.year)));
- $$('[data-grid]').forEach(x=>x.setAttribute('aria-pressed',String(!!Number(x.dataset.grid)===filter.grid)));
- $('#results').innerHTML=results();
+ if(target.hasAttribute('data-theme')){
+   const t=topics.find(x=>x.id===target.dataset.theme);if(!t||!$('#explorer-panel'))return;
+   const fromPanel=target.closest('#explorer-panel');activeTheme=t.id;
+   $$('.explorer-tabs button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.theme===activeTheme)));
+   $('#explorer-panel').innerHTML=explorerPanel(t);
+   if(fromPanel)$(`.explorer-tabs button[data-theme="${t.id}"]`)?.focus({preventScroll:true});
+   return;
+ }
+ if(target.hasAttribute('data-save')){
+   const s=session(target.dataset.save);if(!s)return;
+   const active=!saved.has(s.id);if(active)saved.add(s.id);else saved.delete(s.id);
+   try{localStorage.setItem(savedKey,JSON.stringify([...saved]))}catch{}
+   $$(`[data-save="${s.id}"]`).forEach(x=>{x.setAttribute('aria-pressed',String(active));x.setAttribute('aria-label',saveLabel(active)+' · '+s.person);x.innerHTML=`<span aria-hidden="true">${active?'✓':'+'}</span> ${saveLabel(active)}`});
+   if($('[data-only="savedOnly"]'))$('[data-only="savedOnly"]').textContent=savedLabel();
+   $$('[data-list-link]').forEach(x=>x.textContent=savedLabel()+(x.closest('.archive-shortcuts')?' →':''));
+   if($('#results')&&filter.savedOnly&&!active){updateResults();$('[data-only="savedOnly"]').focus({preventScroll:true})}
+   return;
+ }
+ if(target.matches('[data-year],[data-grid],[data-reset],[data-only],[data-clear-query]')){
+   if(target.hasAttribute('data-year'))filter.year=target.dataset.year;
+   if(target.hasAttribute('data-grid'))filter.grid=!!Number(target.dataset.grid);
+   if(target.hasAttribute('data-only'))filter[target.dataset.only]=!filter[target.dataset.only];
+   if(target.hasAttribute('data-reset')){filter.year=filter.topic=filter.query='';filter.videoOnly=filter.savedOnly=false;$('#topic').value='';$('#archive-search').value='';if(target.closest('#results'))$('#archive-search').focus()}
+   if(target.hasAttribute('data-clear-query')){filter.query='';$('#archive-search').value='';$('#archive-search').focus()}
+   updateResults();return;
  }
  if(target.matches('a[href^="#"]')&&target.hash===location.hash)render(true)
 });
 addEventListener('hashchange',()=>render(true));render();
 
-scheduleEdge();

@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//OACU//CRFM//CA
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:crfm-2027-02-24@seminaricrfm.observatoriconflicteurba.org
+DTSTAMP:20261223T000000Z
+DTSTART;VALUE=DATE:20270224
+DTEND;VALUE=DATE:20270225
+SUMMARY:CRFM · Ann Stoler — Of Carcerality\, Race\, and Colonizations: I
+ nfrastructuring the modern
+LOCATION:Facultat de Geografia i Història · Universitat de Barcelona
+DESCRIPTION:Data de la sessió / fecha de la sesión / session date. Horari
+  per confirmar / horario por confirmar / time to be confirmed.
+URL:https://seminaricrfm.observatoriconflicteurba.org/#programa
+END:VEVENT
+END:VCALENDAR

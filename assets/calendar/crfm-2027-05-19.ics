@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//OACU//CRFM//CA
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:crfm-2027-05-19@seminaricrfm.observatoriconflicteurba.org
+DTSTAMP:20261223T000000Z
+DTSTART;VALUE=DATE:20270519
+DTEND;VALUE=DATE:20270520
+SUMMARY:CRFM · Vanessa Thompson — Surplus People of the World… On Raci
+ al Capitalism\, Crisis and Abolition
+LOCATION:Facultat de Geografia i Història · Universitat de Barcelona
+DESCRIPTION:Data de la sessió / fecha de la sesión / session date. Horari
+  per confirmar / horario por confirmar / time to be confirmed.
+URL:https://seminaricrfm.observatoriconflicteurba.org/#programa
+END:VEVENT
+END:VCALENDAR
